@@ -33,7 +33,7 @@ joined <- cg4 |>
 
 joined |>
   summarise(weighted_n = sum(WGHT_PER, na.rm = TRUE)) |>
-  collect()
+  collect_pumf()
 
 ## -----------------------------------------------------------------------------
 shs   <- get_pumf("SHS", "2017")          # Interview (primary)
@@ -42,14 +42,14 @@ diary <- pumf_module(shs, "Diary")        # one row per purchase, same connectio
 diary |>
   inner_join(shs |> select(CASEID), by = "CASEID") |>
   tally() |>
-  collect()
+  collect_pumf()
 
 ## -----------------------------------------------------------------------------
 close_pumf(main)
 close_pumf(shs)
 
 ## -----------------------------------------------------------------------------
-con<-get_pumf_connection("SHS", "2017") 
+con <- dbplyr::remote_con(get_pumf("SHS", "2017"))
 
 DBI::dbListTables(con)
 

@@ -13,8 +13,7 @@ library(canpumf)
 options(canpumf.cache_path = Sys.getenv("COMPILE_VIG_CANPUMF"))
 
 ## -----------------------------------------------------------------------------
-list_canpumf_collection() |> 
-  filter(Acronym=="LFS")
+list_pumf_catalogue("lfs")
 
 ## -----------------------------------------------------------------------------
 lfs_2022 <- get_pumf("LFS","2022")
@@ -29,7 +28,7 @@ lfs_2022 <- lfs_2022 |> label_pumf_columns()
 ## -----------------------------------------------------------------------------
 lfs_2022_02_data <- lfs_2022 |> 
   filter(`Survey month`==2) |>
-  collect() |>
+  collect_pumf() |>
   add_bootstrap_weights(weight_col = "Standard final weight", seed = 42)
 
 ## -----------------------------------------------------------------------------
@@ -122,7 +121,7 @@ unemployment_stats <- lfs_pumf |>
   mutate(jd=case_when(is.na(DURJLESS) ~ "Not applicable",
                       DURJLESS<12 ~ "Less than one year",
                       TRUE ~ "One year or more")) |>
-  add_lfs_SURVDATE() |>
+  add_lfs_columns("SURVDATE") |>
   summarize(Count=sum(FINALWT),.by=c(SURVDATE,jd,AGE_12)) |>
   mutate(Share=Count/sum(Count),.by=c(SURVDATE,AGE_12)) |>
   filter(jd!="Not applicable")
@@ -145,8 +144,7 @@ microbenchmark::microbenchmark(collect(unemployment_stats)) |>
 ## -----------------------------------------------------------------------------
 lfs_pumf |> 
   filter(LFSSTAT !="Not in labour force") |>
-  add_lfs_SURVDATE() |>
-  add_lfs_GENDER_SEX() |>
+  add_lfs_columns() |>
   summarise(Count=sum(FINALWT),.by=c(SURVDATE,LFSSTAT,GENDER_SEX)) |>
   mutate(Share=Count/sum(Count),.by=c(SURVDATE,GENDER_SEX)) |>
   filter(LFSSTAT=="Unemployed") |>
@@ -165,24 +163,24 @@ lfs_pumf |> close_pumf()
 lfs_hist_1995_06 <- get_pumf("LFS_HIST", "1995-06")  # one month
 lfs_hist_1995_06 |> 
   count(LFSSTAT, wt = FWEIGHT) |>
-  collect()
+  collect_pumf()
 
 ## -----------------------------------------------------------------------------
 lfs_hist <- get_pumf("LFS_HIST", refresh = "auto")
 
 ## -----------------------------------------------------------------------------
-lfs_tl <- get_lfs_timeline(refresh = "auto")
-pumf_var_labels(lfs_tl)
+lfs_tl <- get_pumf("LFS_TIMELINE", refresh = "auto")
+pumf_dictionary(lfs_tl, what = "variables")
 
 ## -----------------------------------------------------------------------------
 lf_monthly <- lfs_tl |>
   filter(LFSSTAT != "Not in labour force") |>
-  add_lfs_SURVDATE() |>
+  add_lfs_columns("SURVDATE") |>
   summarise(labour_force = sum(FINALWT),
             unemployed = sum(FINALWT[LFSSTAT == "Unemployed"], na.rm = TRUE),
             .by = c(SURVDATE, GENDER_SEX)) |>
   mutate(rate = unemployed / labour_force) |>
-  collect()
+  collect_pumf()
 
 lf_monthly |>
   ggplot(aes(x = SURVDATE, y = rate, colour = GENDER_SEX)) +
@@ -205,7 +203,7 @@ participation <- lfs_tl |>
             labour_force = sum(FINALWT[LFSSTAT != "Not in labour force"], na.rm = TRUE),
             .by = c(SURVYEAR, GENDER_SEX)) |>
   mutate(rate = labour_force / population) |>
-  collect()
+  collect_pumf()
 
 participation |>
   ggplot(aes(x = SURVYEAR, y = rate, colour = GENDER_SEX)) +
@@ -222,7 +220,7 @@ lfs_tl |>
          !is.na(HRLYEARN)) |>
   summarise(wage = sum(HRLYEARN * FINALWT) / sum(FINALWT),
             .by = c(SURVYEAR, CMA)) |>
-  collect() |>
+  collect_pumf() |>
   ggplot(aes(x = SURVYEAR, y = wage, colour = CMA)) +
   geom_line() +
   scale_y_continuous(labels = scales::dollar) +

@@ -20,6 +20,13 @@ chs_pumf |>
   head(10)
 
 ## -----------------------------------------------------------------------------
+chs_pumf |>
+  select(1:5) |>
+  head(10) |>
+  collect_pumf() |>
+  sapply(attr, "label")
+
+## -----------------------------------------------------------------------------
 chs_pumf <- chs_pumf |>
   label_pumf_columns()
 
@@ -29,15 +36,15 @@ chs_pumf |>
 
 ## -----------------------------------------------------------------------------
 # what the cross-check concluded about this survey's data
-table(pumf_freq_validation(chs_pumf)$status)
+table(pumf_pdf_crosscheck(chs_pumf, "validation")$status)
 
 # every divergence found, repaired or not
-pumf_label_repairs(chs_pumf) |> head()
+pumf_pdf_crosscheck(chs_pumf) |> head()
 
 ## ----eval=FALSE---------------------------------------------------------------
 # gss <- get_pumf("GSS", "Cycle 16 (2002)")
 # 
-# pumf_label_repairs(gss, action = "repaired") |>
+# pumf_pdf_crosscheck(gss, action = "repaired") |>
 #   select(name, label_command_file, label_pdf)
 # #> # A tibble: 1,679 x 3
 # #>   name      label_command_file                                            label_pdf
@@ -56,8 +63,8 @@ plot_data <- renter_chs_pumf |>
   filter(`Geographic grouping`=="Vancouver") |>
   group_by(`Previous accommodations - when move to current dwelling occurred`,
            `Previous accommodations - forced to move`) |>
-  summarise(value=sum(`Household weight`),.groups = "drop") |>
-  mutate(share=value/sum(value)) |>
+  summarise(value=sum(`Household weight`, na.rm=TRUE),.groups = "drop") |>
+  mutate(share=value/sum(value, na.rm=TRUE)) |>
   filter(`Previous accommodations - forced to move`=="Yes",
          !grepl("10",`Previous accommodations - when move to current dwelling occurred`))
 
@@ -71,14 +78,17 @@ ggplot(plot_data,aes(x=`Previous accommodations - when move to current dwelling 
        y="Share of current renters",
        caption="StatCan CHS PUMF 2018")
 
+## ----add-bootstrap-weights----------------------------------------------------
+renter_chs_pumf <- renter_chs_pumf |>
+  add_bootstrap_weights(weight_col = "Household weight", seed=42)
+
 ## ----fig-yvr-renters-forced-moves-bootstrap, fig.alt="Vancouver renters forced to move with bootstrap weights"----
 plot_data <- renter_chs_pumf |>
-  add_bootstrap_weights(weight_col = "Household weight", seed=42) |>
   filter(`Geographic grouping`=="Vancouver") |>
-  summarise(across(matches("CPBSW\\d+|Household weight"),sum),
+  summarise(across(matches("CPBSW\\d+|Household weight"),\(x) sum(x, na.rm=TRUE)),
             .by=c(`Previous accommodations - when move to current dwelling occurred`,
                   `Previous accommodations - forced to move`)) |>
-  collect() |>
+  collect_pumf() |>
   pivot_longer(matches("CPBSW\\d+|Household weight"),names_to="weights") |>
   group_by(weights) |>
   mutate(share=value/sum(value)) |>
@@ -97,13 +107,12 @@ ggplot(plot_data,aes(x=`Previous accommodations - when move to current dwelling 
 
 ## ----fig-yvr-renters-forced-moves-previous-location, fig.alt="Vancouver renters forced to move by previous location"----
 plot_data <- renter_chs_pumf |>
-  add_bootstrap_weights(weight_col = "Household weight", seed=42) |>
   filter(`Geographic grouping`=="Vancouver") |>
-  summarise(across(matches("CPBSW\\d+|Household weight"),sum),
+  summarise(across(matches("CPBSW\\d+|Household weight"),\(x) sum(x, na.rm=TRUE)),
             .by=c(`Previous accommodations - when move to current dwelling occurred`,
                   `Previous accommodations - location of previous dwelling`,
                   `Previous accommodations - forced to move`)) |>
-  collect() |>
+  collect_pumf() |>
   pivot_longer(matches("CPBSW\\d+|Household weight"),names_to="weights") |>
   group_by(`Previous accommodations - location of previous dwelling`,
            weights) |>
@@ -126,8 +135,7 @@ ggplot(plot_data,aes(x=`Previous accommodations - when move to current dwelling 
 
 ## ----fig-renters-forced-moves, fig.alt="Renters forced to move"---------------
 plot_data <- renter_chs_pumf |>
-  collect() |>
-  add_bootstrap_weights(weight_col = "Household weight", seed=42) |>
+  collect_pumf() |>
   filter(`Geographic grouping` %in% c("Vancouver","Toronto","Montréal","Calgary","Ottawa-Gatineau","Winnipeg")) |>
   group_by(`Previous accommodations - when move to current dwelling occurred`,
            `Previous accommodations - location of previous dwelling`,

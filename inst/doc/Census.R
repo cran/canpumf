@@ -15,6 +15,17 @@ options(canpumf.cache_path = Sys.getenv("COMPILE_VIG_CANPUMF"))
 census_2021 <- get_pumf("Census",version="2021") 
 
 ## -----------------------------------------------------------------------------
+pumf_sidecar(census_2021, "sentinels") |>
+  count(TOTINC) |>
+  collect_pumf()
+
+census_2021 |>
+  pumf_sidecar("sentinels", join = TRUE) |>
+  filter(is.na(TOTINC)) |>
+  count(AGEGRP, TOTINC_sentinel) |>
+  collect_pumf()
+
+## -----------------------------------------------------------------------------
 census_2021 |>
   filter(CMA %in% c("Vancouver","Toronto","Montréal","Québec")) |>
   filter(PRIHM!="Not applicable") |>
@@ -38,7 +49,7 @@ census_2021 |>
   filter(AGEGRP!="Not available") |>
   summarise(across(matches("WEIGHT|WT\\d+"),sum),
             .by=c(CMA,AGEGRP,PRIHM)) |>
-  collect() |>
+  collect_pumf() |>
   tidyr::pivot_longer(matches("WT\\d+"),names_to="Weights") |>
   mutate(Share=WEIGHT/sum(WEIGHT),
          Share_bsw=value/sum(value),
@@ -61,7 +72,7 @@ census_2021 |>
   add_bootstrap_weights("WEIGHT") |>
   summarise(across(matches("WEIGHT|WT\\d+|CPBSW\\d+"),sum),
             .by=c(CMA,AGEGRP,PRIHM)) |>
-  collect() |>
+  collect_pumf() |>
   tidyr::pivot_longer(matches("CPBSW\\d+"),names_to="Weights") |>
   mutate(Share=WEIGHT/sum(WEIGHT),
          Share_bsw=value/sum(value),
